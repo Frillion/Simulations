@@ -29,5 +29,5 @@ if __name__ == "__main__":
         \nDay:{run.day}\
         \nSatisfied Customers:{len(run.satisfied)}\
         \nUnsatisfied Customers:{len(run.unsatisfied)}\
-        \nNo Shows:{len(run.no_shows)}")
+        \nNo Shows:{len(run.no_shows)}\n")
 
