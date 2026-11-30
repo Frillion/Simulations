@@ -8,7 +8,7 @@ SETTINGS = {
     "No Show Probability": 0.20, #Probability Of A Booked Customer Not Showing Up
     "Tire Change Prob": 0.80, #Probability Of Needing A Tire Change
     "Driver Patience": 60, #In Minutes
-    "Average Bookings": 100, #Average Amount Of Bookings Each Day
+    "Average Bookings": 1200, #Average Amount Of Bookings Each Day
     "Run Length": 12*60 #How Long The Simulation Should Run In Minutes
 }
 
