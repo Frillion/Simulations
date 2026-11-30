@@ -1,0 +1,9 @@
+1. maximize profits, have strict guidelines, so clear variables, optimization problem.
+2. unknown rate of customers coming in, can change depending on day, weather, time, simulation problem.
+3. constant rates goal is average wait time, forumlaic problem.
+4. pre determined demand, goal is to find minimum, optimization problem.
+5. unknown amount of people lost due to scanner, goal to find varying queue length, simulation problem.
+6. spread portfolio over 30 years, unknown profit amounts, simulation problem.
+7. could get average times, and costs may be known and calculated by distance, coverage etc., could simulate but good enough to optimize.
+8. mortality unknown, three different methods, simulation problem.
+
