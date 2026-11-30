@@ -1,5 +1,5 @@
-# Simulations
-### Carshop Optimization
+#Simulations
+###Carshop Optimization
 
     This project is under the carshop/ folder and is a project about simulating the workings of a carshop that offers tire changes and tire swaps
     simplifications we give ourselves is that there are always two workers working on 
