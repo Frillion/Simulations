@@ -1,6 +1,5 @@
 import numpy as np
 import simpy
-import types
 
 class GlobalRegistry:
     runs : list[RegistryEntry] = []
@@ -71,7 +70,8 @@ class Car:
                 "CarID": self.id,
                 "Wait Time":0,
                 "Exit Time":0,
-                "Service Type": "N/A"
+                "Service Type": "N/A",
+                "Booking": "Booked" if self.has_booking else "Not Booked"
             })
             return
 
@@ -106,7 +106,8 @@ class Car:
                     "CarID":self.id, 
                     "Wait Time": request_finished - request_start,
                     "Exit Time": service_satisfied - request_start,
-                    "Service Type": "Tire Change" if self.tire_change else "Tire Swap"
+                    "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
+                    "Booking": "Booked" if self.has_booking else "Not Booked"
                 })
 
             else:
@@ -114,5 +115,6 @@ class Car:
                     "CarID":self.id,
                     "Wait Time": request_finished - request_start,
                     "Exit Time": request_finished - request_start,
-                    "Service Type": "Tire Change" if self.tire_change else "Tire Swap"
+                    "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
+                    "Booking": "Booked" if self.has_booking else "Not Booked"
                 })
