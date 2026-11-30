@@ -14,7 +14,8 @@ python -m venv /path/to/venv
 source /path/to/venv/bin/activate
 ```
 
-    Next navigate to the carshop/ folder and install the required modules:
+Next navigate to the carshop/ folder and install the required modules:
+
 ```bash
 cd ./carshop/
 ```
@@ -23,7 +24,7 @@ cd ./carshop/
 pip install -r requirements.txt
 ```
 
-    Finally you can run the main.py file:
+Finally you can run the main.py file:
     
 ```bash
 python main.py
