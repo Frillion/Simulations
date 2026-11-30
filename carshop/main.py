@@ -1,6 +1,5 @@
 import simpy
 import car
-import numpy as np
 
 SETTINGS = {
     "Seed":1, #initial seed
@@ -13,13 +12,16 @@ SETTINGS = {
 }
 
 def simulate(day, n = 10, seed0 = 1):
+    #Simulate this "day" n times and record the result
     for i in range(n):
+        #Create a new environment and station every time
         env = simpy.Environment()
         station = car.WorkStation(env,3,2)
         car.GlobalRegistry.runs.append(station.run_day(day, seed0 + i, SETTINGS))
         env.run(until=SETTINGS["Run Length"])
 
-def summarize(data):
+def summarize(data): 
+    #Summerize the data from one run
     wait_time_sum = 0
     service_time_sum = 0
     count = 0
