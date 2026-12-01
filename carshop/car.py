@@ -37,7 +37,7 @@ class WorkStation:
 
         WorkStation.current_car_id = 0
 
-    def request(self, booked): # request access to a lyft
+    def request(self, booked, priority): # request access to a lyft
         min_line_length = np.inf
         min_line = 0
         if self.random_capacity > 0:
@@ -60,9 +60,9 @@ class WorkStation:
                         min_line = i
                         continue
                 else:
-                    return (i,lyft.request(0 if booked else 1))
+                    return (i,lyft.request(priority))
 
-            return (min_line, self.lyfts_for_booked[min_line].request(0 if booked else 1))
+            return (min_line, self.lyfts_for_booked[min_line].request(priority))
 
     def release(self, lyft_index, req, service_duration, booked = False):
         if self.random_capacity > 0 and not booked:
@@ -130,13 +130,18 @@ class Car:
             type of service 1 for tire change 0 for tire swap,
             and the managing resource the station
     """
-    def __init__(self, env: simpy.Environment, run, station: WorkStation, ID, car_settings, rng, booking = False) -> None:
+    def __init__(self, env: simpy.Environment, run, station: WorkStation, ID, car_settings, rng: np.random.Generator, booking = False) -> None:
         self.id = ID
         self.run = run 
         self.env = env
         self.settings = car_settings
-        self.has_booking = booking
-        self.no_show = rng.binomial(1, car_settings["No Show Probability"], size = None) if self.has_booking else 0
+        self.no_show = rng.binomial(1, car_settings["No Show Probability"], size = None) if booking else 0
+
+        late = rng.binomial(1, car_settings["Late Probability"], size=None)
+        self.delay = rng.triangular(1,5,15) if late else 0
+
+        self.has_booking = booking if self.delay < 15 else False
+        self.priority = 0 if self.has_booking and self.delay < 15 else 1
 
         self.tire_change = rng.binomial(1, car_settings["Tire Change Prob"], size = None)
         self.station = station
@@ -153,7 +158,9 @@ class Car:
             })
             return
 
-        i,req = self.station.request(self.has_booking)
+        yield self.env.timeout(self.delay)# Customer coming late 0 if they are not
+
+        i,req = self.station.request(self.has_booking, self.priority)
         request_start = self.env.now #Time when the car requested the lyft
 
         # If you have a booking you don't leave even when waiting

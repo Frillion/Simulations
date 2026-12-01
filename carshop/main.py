@@ -5,11 +5,13 @@ SETTINGS = {
     "Seed":1, #initial seed
     "Random Car Arrival AVG": {"Mon": 30.0, "Tue": 40.0, "Wed": 30.0, "Thu": 35.0, "Fri": 25.0}, #Min between arivals on average
     "No Show Probability": 0.05, #Probability Of A Booked Customer Not Showing Up
+    "Late Probability": 0.1,
     "Tire Change Prob": 0.2, #Probability Of Needing A Tire Change
     "Driver Patience": 30, #In Minutes
     "Average Bookings": 15, #Average Amount Of Bookings Each Day
     "Run Length": 9*60, #How Long The Simulation Should Run In Minutes
-    "No Randoms": False #True if no random cars show up False if they do
+    "No Randoms": False,#True if no random cars show up False if they do
+    "Number Of Booked Lyfts": 3
 }
 
 def simulate(day, n = 10, seed0 = 1):
@@ -17,7 +19,7 @@ def simulate(day, n = 10, seed0 = 1):
     for i in range(n):
         #Create a new environment and station every time
         env = simpy.Environment()
-        station = car.WorkStation(env,5)
+        station = car.WorkStation(env,SETTINGS["Number Of Booked Lyfts"])
         current_run = station.run_day(day, seed0 + i, SETTINGS)
         env.run(until=SETTINGS["Run Length"])
         all_busy_times = station.booked_usage + (station.walkin_usage if station.random_capacity > 0 else [])
