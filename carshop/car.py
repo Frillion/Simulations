@@ -23,14 +23,19 @@ class WorkStation:
         the current car number(static)
     """
     current_car_id = 1
-    def __init__(self, env: simpy.Environment, booked_capacity, random_capacity) -> None:
+    def __init__(self, env: simpy.Environment, booked_capacity, random_capacity = 0) -> None:
         self.env = env
-        self.lyfts_for_booked = simpy.Resource(env, booked_capacity)
-        self.lyfts_for_random = simpy.Resource(env, random_capacity)
+        self.random_capacity = random_capacity
+        self.lyfts_for_booked = simpy.PriorityResource(env, booked_capacity)
+        if random_capacity > 0:
+            self.lyfts_for_random = simpy.Resource(env, random_capacity)
         WorkStation.current_car_id = 0
 
     def request(self, booked): # request access to a lyft
-        return self.lyfts_for_booked.request() if booked else self.lyfts_for_random.request()
+        if self.random_capacity:
+            return self.lyfts_for_booked.request() if booked else self.lyfts_for_random.request()
+        else:
+            return self.lyfts_for_booked.request(0 if booked else 1)
 
     def run_day(self, day, seed, settings):
         #Run a singular day of customers coming through

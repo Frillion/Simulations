@@ -16,7 +16,7 @@ def simulate(day, n = 10, seed0 = 1):
     for i in range(n):
         #Create a new environment and station every time
         env = simpy.Environment()
-        station = car.WorkStation(env,3,2)
+        station = car.WorkStation(env,5)
         car.GlobalRegistry.runs.append(station.run_day(day, seed0 + i, SETTINGS))
         env.run(until=SETTINGS["Run Length"])
 
