@@ -11,6 +11,7 @@ class RegistryEntry:
         self.satisfied = []
         self.unsatisfied = []
         self.no_shows = []
+        self.lyft_usage = []
         pass
 
 class WorkStation:
@@ -26,16 +27,50 @@ class WorkStation:
     def __init__(self, env: simpy.Environment, booked_capacity, random_capacity = 0) -> None:
         self.env = env
         self.random_capacity = random_capacity
-        self.lyfts_for_booked = simpy.PriorityResource(env, booked_capacity)
+
+        self.last_idle = 0
+        self.lyfts_for_booked:list[simpy.PriorityResource] = [simpy.PriorityResource(env, 1) for _ in range(booked_capacity)]
+        self.booked_usage = [0 for _ in range(booked_capacity)]
         if random_capacity > 0:
-            self.lyfts_for_random = simpy.Resource(env, random_capacity)
+            self.lyfts_for_random:list[simpy.PriorityResource] = [simpy.PriorityResource(env, 1) for _ in range(random_capacity)]
+            self.walkin_usage = [0 for _ in range(random_capacity)]
+
         WorkStation.current_car_id = 0
 
     def request(self, booked): # request access to a lyft
-        if self.random_capacity:
-            return self.lyfts_for_booked.request() if booked else self.lyfts_for_random.request()
+        min_line_length = np.inf
+        min_line = 0
+        if self.random_capacity > 0:
+            for i,lyft in enumerate(self.lyfts_for_booked if booked else self.lyfts_for_random):
+                if lyft.count >= lyft.capacity:
+                    if min_line_length > len(lyft.queue):
+                        min_line_length = len(lyft.queue)
+                        min_line = i
+                        continue
+                else:
+                        return (i,lyft.request())
+
+            return (min_line, self.lyfts_for_booked[min_line].request() if booked else self.lyfts_for_random[min_line].request())
+
         else:
-            return self.lyfts_for_booked.request(0 if booked else 1)
+            for i,lyft in enumerate(self.lyfts_for_booked):
+                if lyft.count >= lyft.capacity:
+                    if min_line_length > len(lyft.queue):
+                        min_line_length = len(lyft.queue)
+                        min_line = i
+                        continue
+                else:
+                    return (i,lyft.request(0 if booked else 1))
+
+            return (min_line, self.lyfts_for_booked[min_line].request(0 if booked else 1))
+
+    def release(self, lyft_index, req, service_duration, booked = False):
+        if self.random_capacity > 0 and not booked:
+            self.lyfts_for_random[lyft_index].release(req)
+            self.walkin_usage[lyft_index] += service_duration
+        else:
+            self.lyfts_for_booked[lyft_index].release(req)
+            self.booked_usage[lyft_index] += service_duration
 
     def run_day(self, day, seed, settings):
         #Run a singular day of customers coming through
@@ -51,7 +86,8 @@ class WorkStation:
 
         #Start two processes one to handle the arrival of customers with bookings and another for random customers
         self.env.process(self.booked_arrival(booking_times, rng, current_run, settings))
-        self.env.process(self.unbooked_arrival(day, rng, current_run, settings))
+        if not settings["No Randoms"]:
+            self.env.process(self.unbooked_arrival(day, rng, current_run, settings))
 
         return current_run
 
@@ -117,42 +153,46 @@ class Car:
             })
             return
 
-        with self.station.request(self.has_booking) as req:
-            request_start = self.env.now #Time when the car requested the lyft
+        i,req = self.station.request(self.has_booking)
+        request_start = self.env.now #Time when the car requested the lyft
 
-            # If you have a booking you don't leave even when waiting
-            # other wise you will leave after a certain amount of time
-            if self.has_booking:
-                result = yield req 
-            else:
-                result = yield req | self.env.timeout(self.settings["Driver Patience"])
+        # If you have a booking you don't leave even when waiting
+        # other wise you will leave after a certain amount of time
+        if self.has_booking:
+            result = yield req 
+        else:
+            result = yield req | self.env.timeout(self.settings["Driver Patience"])
 
-            request_finished = self.env.now #Time when service started
+        request_finished = self.env.now #Time when service started
 
-            if req.triggered:
-                if self.tire_change:
-                    yield self.env.timeout(15) # Tire Change Takes 15 minutes
+        service_time = 15 if self.tire_change else 30
 
-                else:
-                    yield self.env.timeout(30) # Tire Swap Takes 30 minutes
+        if req.triggered:
+            yield self.env.timeout(service_time)
 
-                service_satisfied = self.env.now #Time when service finished
+            service_satisfied = self.env.now #Time when service finished
 
-                # Finished service so log it and exit
-                self.run.satisfied.append({
-                    "CarID":self.id, 
-                    "Wait Time": request_finished - request_start,
-                    "Exit Time": service_satisfied - request_start,
-                    "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
-                    "Booking": "Booked" if self.has_booking else "Not Booked"
-                })
+            self.station.release(i, req, service_time, self.has_booking)
 
-            else:
-                # Impacient and leave log it and exit
-                self.run.unsatisfied.append({
-                    "CarID":self.id,
-                    "Wait Time": request_finished - request_start,
-                    "Exit Time": request_finished - request_start,
-                    "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
-                    "Booking": "Booked" if self.has_booking else "Not Booked"
-                })
+            # Finished service so log it and exit
+            self.run.satisfied.append({
+                "CarID":self.id, 
+                "Wait Time": request_finished - request_start,
+                "Exit Time": service_satisfied - request_start,
+                "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
+                "Booking": "Booked" if self.has_booking else "Not Booked"
+            })
+
+        else:
+            # Impacient and leave log it and exit
+            if not req.cancel():
+                self.station.release(i, req, 0.0, self.has_booking)
+
+            self.run.unsatisfied.append({
+                "CarID":self.id,
+                "Wait Time": request_finished - request_start,
+                "Exit Time": request_finished - request_start,
+                "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
+                "Booking": "Booked" if self.has_booking else "Not Booked"
+            })
+        

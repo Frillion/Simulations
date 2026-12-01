@@ -3,12 +3,13 @@ import car
 
 SETTINGS = {
     "Seed":1, #initial seed
-    "Random Car Arrival AVG": {"Mon": 1.0, "Tue": 1.0, "Wed": 1.0, "Thu": 1.0, "Fri": 1.0}, #Min between arivals on average
-    "No Show Probability": 0.2, #Probability Of A Booked Customer Not Showing Up
-    "Tire Change Prob": 0.80, #Probability Of Needing A Tire Change
-    "Driver Patience": 60 * 9, #In Minutes
-    "Average Bookings": 1200, #Average Amount Of Bookings Each Day
-    "Run Length": 9*60 #How Long The Simulation Should Run In Minutes
+    "Random Car Arrival AVG": {"Mon": 10.0, "Tue": 40.0, "Wed": 20.0, "Thu": 15.0, "Fri": 20.0}, #Min between arivals on average
+    "No Show Probability": 0.1, #Probability Of A Booked Customer Not Showing Up
+    "Tire Change Prob": 0.8, #Probability Of Needing A Tire Change
+    "Driver Patience": 0, #In Minutes
+    "Average Bookings": 150, #Average Amount Of Bookings Each Day
+    "Run Length": 9*60, #How Long The Simulation Should Run In Minutes
+    "No Randoms": False #True if no random cars show up False if they do
 }
 
 def simulate(day, n = 10, seed0 = 1):
@@ -17,8 +18,11 @@ def simulate(day, n = 10, seed0 = 1):
         #Create a new environment and station every time
         env = simpy.Environment()
         station = car.WorkStation(env,5)
-        car.GlobalRegistry.runs.append(station.run_day(day, seed0 + i, SETTINGS))
+        current_run = station.run_day(day, seed0 + i, SETTINGS)
         env.run(until=SETTINGS["Run Length"])
+        all_busy_times = station.booked_usage + (station.walkin_usage if station.random_capacity > 0 else [])
+        current_run.lyft_usage = [(t/env.now) * 100 for t in all_busy_times]
+        car.GlobalRegistry.runs.append(current_run)
 
 def summarize(data): 
     if len(data) == 0:
@@ -27,13 +31,34 @@ def summarize(data):
     #Summerize the data from one run
     wait_time_sum = 0
     service_time_sum = 0
+    booked_wait_time = 0
+    unbooked_wait_time = 0
     count = 0
+    bookings = 0
+    randoms = 0
     for i in data:
+        if i["Booking"] == "Booked":
+            booked_wait_time += i["Wait Time"]
+            bookings += 1
+        else:
+            unbooked_wait_time += i["Wait Time"]
+            randoms += 1
+
         wait_time_sum += i["Wait Time"]
         service_time_sum += i["Exit Time"]
         count += 1
 
     print(f"\tAverage Wait Time: {wait_time_sum / count}\n\tAverage Service Time: {service_time_sum / count}\n")
+
+    if bookings > 0:
+        print("Booked Customers:")
+        print(f"\tAmount: {bookings}")
+        print(f"\tAverage Wait Time: {booked_wait_time / bookings}\n")
+
+    if randoms > 0:
+        print("Walk-in Customers:")
+        print(f"\tAmount: {randoms}")
+        print(f"\tAverage Wait Time: {unbooked_wait_time / randoms}\n")
 
 if __name__ == "__main__":
     for day in ["Mon", "Tue", "Wed", "Thu", "Fri"]:
@@ -45,10 +70,13 @@ if __name__ == "__main__":
         \nSatisfied Customers:{len(run.satisfied)}\
         \nUnsatisfied Customers:{len(run.unsatisfied)}\
         \nNo Shows:{len(run.no_shows)}\n")
+        for i,lyft_usage in enumerate(run.lyft_usage):
+            print(f"Lyft {i+1} Usage: {lyft_usage:.2f}%")
+        print()
 
-        print("Satisfied Customer Data:\n")
+        print("Satisfied Customer Data:")
         summarize(run.satisfied)
 
-        print("Unsatisfied Customer Data:\n")
+        print("Unsatisfied Customer Data:")
         summarize(run.unsatisfied)
 
