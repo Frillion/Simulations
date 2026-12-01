@@ -3,11 +3,11 @@ import car
 
 SETTINGS = {
     "Seed":1, #initial seed
-    "Random Car Arrival AVG": {"Mon": 10.0, "Tue": 40.0, "Wed": 20.0, "Thu": 15.0, "Fri": 20.0}, #Min between arivals on average
-    "No Show Probability": 0.1, #Probability Of A Booked Customer Not Showing Up
-    "Tire Change Prob": 0.8, #Probability Of Needing A Tire Change
-    "Driver Patience": 0, #In Minutes
-    "Average Bookings": 150, #Average Amount Of Bookings Each Day
+    "Random Car Arrival AVG": {"Mon": 30.0, "Tue": 40.0, "Wed": 30.0, "Thu": 35.0, "Fri": 25.0}, #Min between arivals on average
+    "No Show Probability": 0.05, #Probability Of A Booked Customer Not Showing Up
+    "Tire Change Prob": 0.2, #Probability Of Needing A Tire Change
+    "Driver Patience": 30, #In Minutes
+    "Average Bookings": 15, #Average Amount Of Bookings Each Day
     "Run Length": 9*60, #How Long The Simulation Should Run In Minutes
     "No Randoms": False #True if no random cars show up False if they do
 }
