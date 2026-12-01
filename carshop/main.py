@@ -4,11 +4,11 @@ import car
 SETTINGS = {
     "Seed":1, #initial seed
     "Random Car Arrival AVG": {"Mon": 1.0, "Tue": 1.0, "Wed": 1.0, "Thu": 1.0, "Fri": 1.0}, #Min between arivals on average
-    "No Show Probability": 0.20, #Probability Of A Booked Customer Not Showing Up
+    "No Show Probability": 0.2, #Probability Of A Booked Customer Not Showing Up
     "Tire Change Prob": 0.80, #Probability Of Needing A Tire Change
-    "Driver Patience": 60, #In Minutes
+    "Driver Patience": 60 * 9, #In Minutes
     "Average Bookings": 1200, #Average Amount Of Bookings Each Day
-    "Run Length": 12*60 #How Long The Simulation Should Run In Minutes
+    "Run Length": 9*60 #How Long The Simulation Should Run In Minutes
 }
 
 def simulate(day, n = 10, seed0 = 1):
@@ -21,6 +21,9 @@ def simulate(day, n = 10, seed0 = 1):
         env.run(until=SETTINGS["Run Length"])
 
 def summarize(data): 
+    if len(data) == 0:
+        return
+
     #Summerize the data from one run
     wait_time_sum = 0
     service_time_sum = 0
