@@ -139,8 +139,9 @@ class Car:
 
         late = rng.binomial(1, car_settings["Late Probability"], size=None)
         self.delay = rng.triangular(1,5,15) if late else 0
+        self.patience = rng.uniform(car_settings["Driver Patience"][0], car_settings["Driver Patience"][1])
 
-        self.has_booking = booking if self.delay < 15 else False
+        self.has_booking = booking
         self.priority = 0 if self.has_booking and self.delay < 15 else 1
 
         self.tire_change = rng.binomial(1, car_settings["Tire Change Prob"], size = None)
@@ -165,10 +166,10 @@ class Car:
 
         # If you have a booking you don't leave even when waiting
         # other wise you will leave after a certain amount of time
-        if self.has_booking:
+        if self.has_booking and self.delay < 15:
             result = yield req 
         else:
-            result = yield req | self.env.timeout(self.settings["Driver Patience"])
+            result = yield req | self.env.timeout(self.patience)
 
         request_finished = self.env.now #Time when service started
 
@@ -187,7 +188,8 @@ class Car:
                 "Wait Time": request_finished - request_start,
                 "Exit Time": service_satisfied - request_start,
                 "Service Type": "Tire Change" if self.tire_change else "Tire Swap",
-                "Booking": "Booked" if self.has_booking else "Not Booked"
+                "Booking": "Booked" if self.has_booking else "Not Booked",
+                "Delay": self.delay
             })
 
         else:

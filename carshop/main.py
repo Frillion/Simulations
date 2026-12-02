@@ -4,10 +4,10 @@ import car
 SETTINGS = {
     "Seed":1, #initial seed
     "Random Car Arrival AVG": {"Mon": 30.0, "Tue": 40.0, "Wed": 30.0, "Thu": 35.0, "Fri": 25.0}, #Min between arivals on average
-    "No Show Probability": 0.05, #Probability Of A Booked Customer Not Showing Up
-    "Late Probability": 0.1,
+    "No Show Probability": 0.01, #Probability Of A Booked Customer Not Showing Up
+    "Late Probability": 0.02,
     "Tire Change Prob": 0.2, #Probability Of Needing A Tire Change
-    "Driver Patience": 30, #In Minutes
+    "Driver Patience": [10,30], #In Minutes Min/Max
     "Average Bookings": 15, #Average Amount Of Bookings Each Day
     "Run Length": 9*60, #How Long The Simulation Should Run In Minutes
     "No Randoms": False,#True if no random cars show up False if they do
@@ -35,6 +35,10 @@ def summarize(data):
     service_time_sum = 0
     booked_wait_time = 0
     unbooked_wait_time = 0
+
+    amount_of_delays = 0
+    total_delays = 0
+
     count = 0
     bookings = 0
     randoms = 0
@@ -46,21 +50,32 @@ def summarize(data):
             unbooked_wait_time += i["Wait Time"]
             randoms += 1
 
+        if "Delay" in i:
+            delay = i["Delay"]
+            amount_of_delays += 1 if delay > 0 else 0
+            total_delays += delay
+
         wait_time_sum += i["Wait Time"]
         service_time_sum += i["Exit Time"]
         count += 1
 
-    print(f"\tAverage Wait Time: {wait_time_sum / count}\n\tAverage Service Time: {service_time_sum / count}\n")
+    print(f"\tAverage Wait Time: {wait_time_sum / count:.2f}\n\tAverage Service Time: {service_time_sum / count:.2f}\n")
 
     if bookings > 0:
         print("Booked Customers:")
         print(f"\tAmount: {bookings}")
-        print(f"\tAverage Wait Time: {booked_wait_time / bookings}\n")
+        print(f"\tAverage Wait Time: {booked_wait_time / bookings:.2f}\n")
 
     if randoms > 0:
         print("Walk-in Customers:")
         print(f"\tAmount: {randoms}")
-        print(f"\tAverage Wait Time: {unbooked_wait_time / randoms}\n")
+        print(f"\tAverage Wait Time: {unbooked_wait_time / randoms:.2f}\n")
+
+    if amount_of_delays > 0:
+        print("Delays:")
+        print(f"\tAmout: {amount_of_delays}")
+        print(f"\tAverage Delay: {total_delays / amount_of_delays: .2f}")
+        print(f"\tAverage Delay(incl. no delay){total_delays / bookings: .2f}\n")
 
 if __name__ == "__main__":
     for day in ["Mon", "Tue", "Wed", "Thu", "Fri"]:
