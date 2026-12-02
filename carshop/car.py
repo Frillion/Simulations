@@ -2,9 +2,9 @@ import numpy as np
 import simpy
 
 class GlobalRegistry:
-    runs : list[RegistryEntry] = []
+    runs : list[RunEntry] = []
 
-class RegistryEntry:
+class RunEntry:
     def __init__(self, id, day) -> None:
         self.id = id
         self.day = day
@@ -12,7 +12,6 @@ class RegistryEntry:
         self.unsatisfied = []
         self.no_shows = []
         self.lyft_usage = []
-        pass
 
 class WorkStation:
     """
@@ -82,7 +81,7 @@ class WorkStation:
         # The arrival times of customers that have a booking
         booking_times = np.sort(rng.uniform(0,settings["Run Length"],number_of_bookings))
 
-        current_run = RegistryEntry(seed, day) # for logging the data that cars fill
+        current_run = RunEntry(seed, day) # for logging the data that cars fill
 
         #Start two processes one to handle the arrival of customers with bookings and another for random customers
         self.env.process(self.booked_arrival(booking_times, rng, current_run, settings))
@@ -142,7 +141,7 @@ class Car:
         self.patience = rng.uniform(car_settings["Driver Patience"][0], car_settings["Driver Patience"][1])
 
         self.has_booking = booking
-        self.priority = 0 if self.has_booking and self.delay < 15 else 1
+        self.priority = 0 if self.has_booking else 1
 
         self.tire_change = rng.binomial(1, car_settings["Tire Change Prob"], size = None)
         self.station = station
@@ -159,14 +158,21 @@ class Car:
             })
             return
 
+
+        i,req = self.station.request(self.has_booking, self.priority)
+
         yield self.env.timeout(self.delay)# Customer coming late 0 if they are not
+
+        if self.delay >= 15:
+            self.station.release(i, req, 0.0, self.has_booking)
+            self.priority = 1
 
         i,req = self.station.request(self.has_booking, self.priority)
         request_start = self.env.now #Time when the car requested the lyft
 
         # If you have a booking you don't leave even when waiting
         # other wise you will leave after a certain amount of time
-        if self.has_booking and self.delay < 15:
+        if self.has_booking:
             result = yield req 
         else:
             result = yield req | self.env.timeout(self.patience)

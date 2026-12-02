@@ -16,6 +16,7 @@ SETTINGS = {
 
 def simulate(day, n = 10, seed0 = 1):
     #Simulate this "day" n times and record the result
+
     for i in range(n):
         #Create a new environment and station every time
         env = simpy.Environment()
@@ -42,6 +43,7 @@ def summarize(data):
     count = 0
     bookings = 0
     randoms = 0
+
     for i in data:
         if i["Booking"] == "Booked":
             booked_wait_time += i["Wait Time"]
@@ -59,17 +61,23 @@ def summarize(data):
         service_time_sum += i["Exit Time"]
         count += 1
 
-    print(f"\tAverage Wait Time: {wait_time_sum / count:.2f}\n\tAverage Service Time: {service_time_sum / count:.2f}\n")
+    wait_time = wait_time_sum / count
+    service_time = service_time_sum / count
+    print(f"\tAverage Wait Time: {wait_time: .2f}\
+    \n\tAverage Service Time: {service_time: .2f}\n")
+
 
     if bookings > 0:
+        wait_time = booked_wait_time / bookings
         print("Booked Customers:")
         print(f"\tAmount: {bookings}")
-        print(f"\tAverage Wait Time: {booked_wait_time / bookings:.2f}\n")
+        print(f"\tAverage Wait Time: {wait_time}\n")
 
     if randoms > 0:
+        wait_time = unbooked_wait_time / randoms
         print("Walk-in Customers:")
         print(f"\tAmount: {randoms}")
-        print(f"\tAverage Wait Time: {unbooked_wait_time / randoms:.2f}\n")
+        print(f"\tAverage Wait Time: {wait_time}\n")
 
     if amount_of_delays > 0:
         print("Delays:")
@@ -78,10 +86,22 @@ def summarize(data):
         print(f"\tAverage Delay(incl. no delay){total_delays / bookings: .2f}\n")
 
 if __name__ == "__main__":
-    for day in ["Mon", "Tue", "Wed", "Thu", "Fri"]:
+    days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+
+    for day in days:
         simulate(day)
 
+    current_day = 0
+    number_of_runs = 0
+    wait_time = 0
     for run in car.GlobalRegistry.runs:
+        if run.day != days[current_day]:
+            current_day += 1
+            number_of_runs = 0
+            wait_time = 0
+        else:
+            number_of_runs += 1
+            
         print(f"Run:{run.id}\
         \nDay:{run.day}\
         \nSatisfied Customers:{len(run.satisfied)}\
