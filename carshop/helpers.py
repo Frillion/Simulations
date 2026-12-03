@@ -19,7 +19,8 @@ def plot_run_distribution(day_names, data_per_day, title, ylabel, color='#4C72B0
     fig, ax = plt.subplots(figsize=(9, 5))
     ax.boxplot(
         data_per_day,
-        tick_labels=day_names,  # Use labels=day_names if on Matplotlib < 3.9
+        vert=False,
+        tick_labels=day_names,  
         patch_artist=True,
         boxprops=dict(facecolor=color, alpha=0.4)
     )
@@ -28,10 +29,10 @@ def plot_run_distribution(day_names, data_per_day, title, ylabel, color='#4C72B0
         rng = np.random.default_rng(42)
         for i, values in enumerate(data_per_day, start=1):
             jitter = rng.uniform(-0.12, 0.12, size=len(values))
-            ax.scatter(np.repeat(i, len(values)) + jitter, values, color=color, alpha=0.8, s=22, zorder=3)
+            ax.scatter(values, np.repeat(i, len(values)) + jitter, color=color, alpha=0.8, s=22, zorder=3)
 
     ax.set_title(title)
-    ax.set_ylabel(ylabel)
+    ax.set_xlabel(ylabel)
     plt.tight_layout()
     plt.show()
 

@@ -108,9 +108,16 @@ def process(run_entires: list[car.RunEntry]) -> car.DayEntry:
 
         wait_time = reduce(lambda x, y: x + y["Wait Time"], run.satisfied, 0)
         wait_time += reduce(lambda x, y: x + y["Wait Time"], run.unsatisfied, 0)
-        result.total_cars += len(run.unsatisfied) + len(run.satisfied) + len(run.no_shows)
 
-        result.bookings += len(list(filter(lambda x: x["Booking"] == "Booked", run.satisfied)))
+        total_cars =  len(run.unsatisfied) + len(run.satisfied) + len(run.no_shows)
+        result.total_cars += total_cars
+
+        bookings =  len(list(filter(lambda x: x["Booking"] == "Booked", run.satisfied)))
+
+        if total_cars > 0:
+            result.booking_ratio.append(bookings / total_cars * 100)
+
+        result.bookings += bookings
 
         delay = reduce(lambda x, y: x + y["Delay"], run.satisfied, 0)
         result.total_delays += len(list(filter(lambda x: x["Delay"] > 0, run.satisfied)))
@@ -271,4 +278,11 @@ if __name__ == "__main__":
     helpers.plot_qq_by_day(
         day_names,
         [entry.run_wait_times for entry in car.GlobalRegistry.days]
+    )
+
+    helpers.plot_run_distribution(
+        day_names,
+        [entry.booking_ratio for entry in car.GlobalRegistry.days],
+        "Average Booking Ratio",
+        "Booking Ratio %"
     )
