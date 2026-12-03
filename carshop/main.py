@@ -1,5 +1,9 @@
 import simpy
+import matplotlib.pyplot as plt
+from functools import reduce
+import numpy as np
 import car
+import helpers
 
 SETTINGS = {
     "Seed":1, #initial seed
@@ -11,6 +15,7 @@ SETTINGS = {
     "Average Bookings": 15, #Average Amount Of Bookings Each Day
     "Run Length": 9*60, #How Long The Simulation Should Run In Minutes
     "No Randoms": False,#True if no random cars show up False if they do
+    "Number Of Runs": 10,
     "Number Of Booked Lyfts": 3
 }
 
@@ -85,23 +90,70 @@ def summarize(data):
         print(f"\tAverage Delay: {total_delays / amount_of_delays: .2f}")
         print(f"\tAverage Delay(incl. no delay){total_delays / bookings: .2f}\n")
 
+def process(run_entires: list[car.RunEntry]) -> car.DayEntry:
+    result = car.DayEntry(run_entires[0].day)
+    wait_time = 0.0
+    average_wait_time = 0.0
+    
+    delay = 0.0
+    average_delay = 0.0
+
+    lyft_usage = [0.0 for _ in range(SETTINGS["Number Of Booked Lyfts"])]
+
+    runs_with_delay = 0
+
+    for run in run_entires:
+        if len(run.satisfied) + len(run.unsatisfied) == 0:
+            continue
+
+        wait_time = reduce(lambda x, y: x + y["Wait Time"], run.satisfied, 0)
+        wait_time += reduce(lambda x, y: x + y["Wait Time"], run.unsatisfied, 0)
+        result.total_cars += len(run.unsatisfied) + len(run.satisfied) + len(run.no_shows)
+
+
+        delay = reduce(lambda x, y: x + y["Delay"], run.satisfied, 0)
+        result.total_delays += len(list(filter(lambda x: x["Delay"] > 0, run.satisfied)))
+        amount_of_show_ups = (len(run.unsatisfied) + len(run.unsatisfied))
+
+        if amount_of_show_ups > 0:
+            average_wait_time += wait_time / amount_of_show_ups
+            result.run_wait_times.append(wait_time / amount_of_show_ups)
+        else:
+            result.run_wait_times.append(0.0)
+
+        result.no_shows += len(run.no_shows)
+
+        if result.total_delays > 0:
+            runs_with_delay += 1
+            average_delay += delay / result.total_delays
+
+        for i in range(len(run.lyft_usage)):
+            lyft_usage[i] += run.lyft_usage[i]
+
+    lyft_usage = [i / SETTINGS["Number Of Runs"] for i in lyft_usage]
+    if runs_with_delay > 0:
+        average_delay /= runs_with_delay
+
+    average_wait_time /= SETTINGS["Number Of Runs"]
+
+    result.number_of_runs = SETTINGS["Number Of Runs"]
+    result.average_wait_time = average_wait_time
+    result.average_delay = average_delay
+    result.average_lyft_usage = lyft_usage
+
+    return result
+
 if __name__ == "__main__":
     days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 
     for day in days:
-        simulate(day)
+        simulate(day, SETTINGS["Number Of Runs"])
 
-    current_day = 0
-    number_of_runs = 0
-    wait_time = 0
+    for day in days:
+        result = process([i for i in car.GlobalRegistry.runs if i.day == day])
+        car.GlobalRegistry.days.append(result)
+
     for run in car.GlobalRegistry.runs:
-        if run.day != days[current_day]:
-            current_day += 1
-            number_of_runs = 0
-            wait_time = 0
-        else:
-            number_of_runs += 1
-            
         print(f"Run:{run.id}\
         \nDay:{run.day}\
         \nSatisfied Customers:{len(run.satisfied)}\
@@ -117,3 +169,98 @@ if __name__ == "__main__":
         print("Unsatisfied Customer Data:")
         summarize(run.unsatisfied)
 
+    for entry in car.GlobalRegistry.days:
+        print(entry.day)
+        print(f"Number Of Runs:{entry.number_of_runs}")
+        print(f"Average Wait Time: {entry.average_wait_time: .2f}")
+        print(f"Avarage Delay Length: {entry.average_delay: .2f}")
+        print(f"Delay Ratio: {entry.total_delays / entry.total_cars * 100: .2f}%")
+        print(f"No Show Ratio: {entry.no_shows / entry.total_cars * 100: .2f}%")
+
+        for i,usage in enumerate(entry.average_lyft_usage):
+            print(f"Lyft {i}: {usage: .2f}%")
+
+        print()
+
+    day_names = [entry.day for entry in car.GlobalRegistry.days]
+    x = np.arange(len(day_names))
+
+    # 1. Lyft Utilization (%) — Grouped Bar
+    usage_matrix = np.array([entry.average_lyft_usage for entry in car.GlobalRegistry.days])
+    num_lyfts = usage_matrix.shape[1]
+    width = 0.8 / num_lyfts
+
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    for i in range(num_lyfts):
+        offset = (i - (num_lyfts - 1) / 2) * width
+        bars = ax.bar(x + offset, usage_matrix[:, i], width, label=f'Lyft {i + 1}')
+        ax.bar_label(bars, fmt='%.1f%%', padding=2, fontsize=8)
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(day_names)
+    ax.set_ylim(0, 105)
+    ax.set_ylabel('Utilization (%)')
+    ax.set_title('Average Lyft Utilization by Day')
+    ax.legend()
+    plt.tight_layout()
+    plt.show()
+
+    # 2. Average Wait Time (Minutes)
+    helpers.plot_single_metric(
+        [entry.average_wait_time for entry in car.GlobalRegistry.days],
+        day_names,
+        title='Average Customer Wait Time by Day',
+        ylabel='Minutes',
+        color='#4C72B0'
+    )
+
+    # 3. Average Arrival Delay (Minutes)
+    helpers.plot_single_metric(
+        [entry.average_delay for entry in car.GlobalRegistry.days],
+        day_names,
+        title='Average Customer Arrival Delay by Day',
+        ylabel='Minutes',
+        color='#DD8452'
+    )
+
+    # 4. Total Cars
+    helpers.plot_single_metric(
+        [entry.total_cars for entry in car.GlobalRegistry.days],
+        day_names,
+        title='Total Cars by Day',
+        ylabel='Number of Cars',
+        color='#55A868',
+        fmt='%.1f'
+    )
+
+    # 5. Total Delays (Count of Late Arrivals)
+    helpers.plot_single_metric(
+        [entry.total_delays for entry in car.GlobalRegistry.days],
+        day_names,
+        title='Late Arrivals by Day',
+        ylabel='Number of Late Cars',
+        color='#C44E52',
+        fmt='%.1f'
+    )
+
+    # 6. No-Shows
+    helpers.plot_single_metric(
+        [entry.no_shows for entry in car.GlobalRegistry.days],
+        day_names,
+        title='No-Shows by Day',
+        ylabel='Number of No-Shows',
+        color='#8172B3',
+        fmt='%.1f'
+    )
+
+    helpers.plot_run_distribution(
+        day_names,
+        [entry.run_wait_times for entry in car.GlobalRegistry.days],
+        "Average Wait Time Per Run",
+        "Average Wait Time"
+    )
+
+    helpers.plot_qq_by_day(
+        day_names,
+        [entry.run_wait_times for entry in car.GlobalRegistry.days]
+    )

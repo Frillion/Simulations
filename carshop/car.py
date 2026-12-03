@@ -3,6 +3,7 @@ import simpy
 
 class GlobalRegistry:
     runs : list[RunEntry] = []
+    days : list[DayEntry] = []
 
 class RunEntry:
     def __init__(self, id, day) -> None:
@@ -12,6 +13,19 @@ class RunEntry:
         self.unsatisfied = []
         self.no_shows = []
         self.lyft_usage = []
+
+class DayEntry:
+    def __init__(self,day) -> None:
+        self.day = day
+        self.number_of_runs = 0.0
+        self.average_wait_time = 0.0
+        self.average_delay = 0.0
+        self.average_lyft_usage = []
+        self.total_cars = 0
+        self.total_delays = 0
+        self.no_shows = 0
+        self.run_wait_times = []
+
 
 class WorkStation:
     """
@@ -166,8 +180,8 @@ class Car:
         if self.delay >= 15:
             self.station.release(i, req, 0.0, self.has_booking)
             self.priority = 1
+            i,req = self.station.request(self.has_booking, self.priority)
 
-        i,req = self.station.request(self.has_booking, self.priority)
         request_start = self.env.now #Time when the car requested the lyft
 
         # If you have a booking you don't leave even when waiting
