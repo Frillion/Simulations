@@ -26,6 +26,7 @@ class DayEntry:
         self.no_shows = 0
         self.bookings = 0
         self.run_wait_times = []
+        self.booking_ratio = []
 
 
 class WorkStation:
