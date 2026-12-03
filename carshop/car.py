@@ -24,6 +24,7 @@ class DayEntry:
         self.total_cars = 0
         self.total_delays = 0
         self.no_shows = 0
+        self.bookings = 0
         self.run_wait_times = []
 
 

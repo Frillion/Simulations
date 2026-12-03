@@ -110,6 +110,7 @@ def process(run_entires: list[car.RunEntry]) -> car.DayEntry:
         wait_time += reduce(lambda x, y: x + y["Wait Time"], run.unsatisfied, 0)
         result.total_cars += len(run.unsatisfied) + len(run.satisfied) + len(run.no_shows)
 
+        result.bookings += len(list(filter(lambda x: x["Booking"] == "Booked", run.satisfied)))
 
         delay = reduce(lambda x, y: x + y["Delay"], run.satisfied, 0)
         result.total_delays += len(list(filter(lambda x: x["Delay"] > 0, run.satisfied)))
@@ -251,6 +252,13 @@ if __name__ == "__main__":
         ylabel='Number of No-Shows',
         color='#8172B3',
         fmt='%.1f'
+    )
+
+    helpers.plot_single_metric(
+        [entry.bookings for entry in car.GlobalRegistry.days],
+        day_names,
+        title="Bookings Per Day",
+        ylabel = "Number of Bookings"
     )
 
     helpers.plot_run_distribution(
