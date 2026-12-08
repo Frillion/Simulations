@@ -7,7 +7,7 @@ class Settings:
     opening_time=0.0                          # Opnunartími verkstæðisins (kl. 8:00)
     closing_time=540.0                       # Lokunartími verkstæðisins (kl. 17:00)
     number_of_lifts=2                         # Fjöldi lyfta
-    service_time={0: (10, 15, 20),     # Verktími í mín, Triangular(min, mode, max):
+    service_time:dict[int,tuple[float,float,float]]={0: (10, 15, 20),     # Verktími í mín, Triangular(min, mode, max):
                   1: (20, 30, 40)}    #   0 = dekkjaskipti, 1 = umfelgun
     prob_umfelgun=0.8                    # Líkur á umfelgun; líkur á dekkjaskiptum = 1 - p_umfelgun
     reservation_len=30                       # Lengd hvers tímahólfs (mín)
@@ -21,7 +21,7 @@ class Settings:
                                        # Komur óbókaðra: (byrjun, endir, meðaltími milli koma)
                                        #   8-9 og 12-13: einn á 30 mín fresti, annars á 90 mín fresti
     maximum_wait=15                              # Biðþröskuldur (mín) í grunnsviðsmyndinni
-    repetitions=1000                       # Fjöldi hermdra daga (seed 1 til n_reps)
+    repetitions=100                       # Fjöldi hermdra daga (seed 1 til n_reps)
 
 class Shop:
     def __init__(self, claims = 0) -> None:
@@ -52,13 +52,13 @@ class Appointment:
 # ======================================================================
 # SLEMBIN INNTÖK: allt sem er slembið er dregið áður en klukkan fer af stað
 # ======================================================================
-def service_duration(rng, service):
+def service_duration(rng:np.random.Generator, service:int):
     """Dregur verktíma úr þríhyrningsdreifingu eftir tegund verks (0 = dekkjaskipti, 1 = umfelgun).
     Verktíminn er dreginn fyrirfram, svo hver viðskiptavinur fær sama verktíma fyrir öll T."""
-    return float(rng.triangular(Settings.service_time[service]))
+    return float(rng.triangular(*Settings.service_time[service]))
 
 
-def generate_day(rng, env):
+def generate_day(rng:np.random.Generator, env:simpy.Environment):
     """Myndar öll slembin inntök fyrir einn dag.
     Allt er myndað fyrirfram og er óháð T. Sama fræ gefur því nákvæmlega
     sama dag, sama hvaða gildi T hefur.
@@ -252,20 +252,6 @@ def results(log):
 # ======================================================================
 # KEYRSLA: grunnsviðsmynd, 1000 dagar
 # ======================================================================
-if __name__ == "__main__":
-    repetitions = Settings.repetitions
-    rows = []
-    for k in range(1, repetitions + 1):                        # seed 1, 2, ..., n_reps
-        rows.append(results(run_once(k)))         # einn dagur = ein lína
-    df = pd.DataFrame(rows)
-
-    mean = df.mean()                                 # meðaltal yfir alla dagana
-    half = 1.96 * df.std() / np.sqrt(df.count())     # helmingsbreidd 95% öryggisbils
-    print(f"Grunnsviðsmynd: T = {Settings.maximum_wait} mín, {repetitions} dagar (seed 1 til {repetitions})\n")
-    print(f"{'':<22}{'meðaltal':>10}{'± 95% CI':>10}")
-    for name in df.columns:
-        print(f"{name:<22}{mean[name]:>10.3f}{half[name]:>10.3f}")
-
 if __name__ == "__main__":
     repetitions = Settings.repetitions
     rows = []
