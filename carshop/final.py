@@ -1,7 +1,7 @@
 import simpy
 import numpy as np
 import pandas as pd
-from types import SimpleNamespace
+import matplotlib.pyplot as plt
 
 class Settings:
     opening_time=0.0                          # Opnunartími verkstæðisins (kl. 8:00)
@@ -52,13 +52,13 @@ class Appointment:
 # ======================================================================
 # SLEMBIN INNTÖK: allt sem er slembið er dregið áður en klukkan fer af stað
 # ======================================================================
-def service_duration(rng, svc):
+def service_duration(rng, service):
     """Dregur verktíma úr þríhyrningsdreifingu eftir tegund verks (0 = dekkjaskipti, 1 = umfelgun).
     Verktíminn er dreginn fyrirfram, svo hver viðskiptavinur fær sama verktíma fyrir öll T."""
-    return float(rng.triangular(Settings.service_time[svc]))
+    return float(rng.triangular(Settings.service_time[service]))
 
 
-def generate_day(rng,env):
+def generate_day(rng, env):
     """Myndar öll slembin inntök fyrir einn dag.
     Allt er myndað fyrirfram og er óháð T. Sama fræ gefur því nákvæmlega
     sama dag, sama hvaða gildi T hefur.
@@ -265,3 +265,86 @@ if __name__ == "__main__":
     print(f"{'':<22}{'meðaltal':>10}{'± 95% CI':>10}")
     for name in df.columns:
         print(f"{name:<22}{mean[name]:>10.3f}{half[name]:>10.3f}")
+
+if __name__ == "__main__":
+    repetitions = Settings.repetitions
+    rows = []
+    for k in range(1, repetitions + 1):                        # seed 1, 2, ..., n_reps
+        rows.append(results(run_once(k)))         # einn dagur = ein lína
+    df = pd.DataFrame(rows)
+
+    mean = df.mean()                                 # meðaltal yfir alla dagana
+    half = 1.96 * df.std() / np.sqrt(df.count())     # helmingsbreidd 95% öryggisbils
+    print(f"Grunnsviðsmynd: T = {Settings.maximum_wait} mín, {repetitions} dagar (seed 1 til {repetitions})\n")
+    print(f"{'':<22}{'meðaltal':>10}{'± 95% CI':>10}")
+    for name in df.columns:
+        print(f"{name:<22}{mean[name]:>10.3f}{half[name]:>10.3f}")
+
+    # ------------------------------------------------------------------
+    # Samanburður á biðþröskuldum: sömu dagar (seed 1 til n) fyrir öll T
+    # ------------------------------------------------------------------
+    T_values = list(range(0, 16))                    # T = 0, 1, ..., 15 mín
+    rows = []
+    for k in range(1, repetitions + 1):                        # seed 1, 2, ..., n_reps
+        for T_k in T_values:                         # sami dagur (seed k) fyrir öll T
+            Settings.maximum_wait = T_k
+            rows.append(dict(T=T_k, rep=k, **results(run_once(k))))
+    df_T = pd.DataFrame(rows)
+
+    cols = ["booked_wait", "walkin_abandon_rate", "walkin_wait",
+            "walkin_wait_all", "lift_util"]
+    g = df_T.groupby("T")[cols]
+    half_T = 1.96 * g.std() / np.sqrt(g.count())     # helmingsbreidd 95% öryggisbils
+    pd.set_option("display.width", 250)
+    pd.set_option("display.max_columns", None)
+    print(f"\nMeðaltal eftir T ({repetitions} dagar, seed 1 til {repetitions}):")
+    print(g.mean().round(3))
+    print("\n95% öryggisbil (±):")
+    print(half_T.round(3))    
+
+
+    # GRAF: allir biðþröskuldar T = 0-15, meðaltal og 95% öryggisbil
+
+    T_SWEEP = list(range(0, 16))     # T sem eru borin saman
+    Y_PAD = 0.4                      # aukabil á y-ás (0.1 = þröngt, 1.0 = mikið útzoomað)
+    FONT_SIZE = 15                   # leturstærð á öllum texta í grafinu
+    plt.rcParams.update({"font.size": FONT_SIZE, "axes.labelsize": FONT_SIZE,
+                         "xtick.labelsize": FONT_SIZE, "ytick.labelsize": FONT_SIZE,
+                         "axes.titlesize": FONT_SIZE + 1, "figure.titlesize": FONT_SIZE + 3})
+
+    # Sömu dagar (seed 1 til n) fyrir öll T
+    rows = []
+    for T_k in T_values:
+        for k in range(1, repetitions + 1):
+            Settings.maximum_wait = T_k
+            rows.append({"T":T_k, **results(run_once(k))})
+
+    g = pd.DataFrame(rows).groupby("T")
+    mean_T = g.mean()
+    half_T = 1.96 * g.std() / np.sqrt(g.count())     # helmingsbreidd 95% öryggisbils
+
+    # (dálkur, titill, eining, margfaldari: 100 breytir hlutfalli í %)
+    panels = [("booked_wait",         "Bið viðskiptavina með tímabókun",         "mínútur", 1),
+              ("walkin_wait_all",     "Bið allra viðskiptavina\nán tímabókunar", "mínútur", 1),
+              ("walkin_abandon_rate", "Brottfall viðskiptavina\nán tímabókunar", "%",      100),
+              ("lift_util",           "Nýting lyfta",                            "%",      100)]
+    colors = plt.cm.GnBu(np.linspace(0.25, 0.85, len(T_SWEEP)))   # ljóst = lágt T, dökkt = hátt T
+
+    fig, axes = plt.subplots(2, 2, figsize=(13, 10))
+    for ax, (col, name, unit, scale) in zip(axes.flat, panels):
+        m = mean_T[col].to_numpy() * scale
+        h = half_T[col].to_numpy() * scale
+        ax.plot(T_SWEEP, m, color="#bbbbbb", linewidth=1, zorder=1)
+        ax.errorbar(T_SWEEP, m, yerr=h, fmt="none", ecolor="#555555",
+                    elinewidth=1.1, capsize=4, zorder=2)
+        ax.scatter(T_SWEEP, m, s=70, color=colors, edgecolor="#555555", linewidth=0.8, zorder=3)
+        lo, hi = (m - h).min(), (m + h).max()
+        pad = max((hi - lo) * Y_PAD, 1e-9)
+        ax.set(ylim=(lo - pad, hi + pad), xlim=(T_SWEEP[0] - 0.7, T_SWEEP[-1] + 0.7),
+               xticks=T_SWEEP, title=name, xlabel="Biðþröskuldur T [mín]", ylabel=unit)
+        ax.grid(axis="y", alpha=0.3)
+        ax.spines[["top", "right"]].set_visible(False)
+    fig.suptitle(f"Mælikvarðar fyrir T = {T_SWEEP[0]}-{T_SWEEP[-1]} mín\n"
+                 f"meðaltal og 95% öryggisbil ({repetitions} dagar)")
+    fig.tight_layout()
+    plt.show()
