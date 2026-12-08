@@ -11,13 +11,13 @@ class Settings:
                   1: (20, 30, 40)}    #   0 = dekkjaskipti, 1 = umfelgun
     prob_umfelgun=0.8                    # Líkur á umfelgun; líkur á dekkjaskiptum = 1 - p_umfelgun
     reservation_len=30                       # Lengd hvers tímahólfs (mín)
-    per_lift_reservations=18                        # Fjöldi tímahólfa á dag; eitt pláss á hverja lyftu í hverju hólfi
+    max_reservations=18                        # Fjöldi tímahólfa á dag; eitt pláss á hverja lyftu í hverju hólfi
     average_daily_bookings=15                # Meðalfjöldi bókana á dag (Poisson), hámark n_slots * n_lifts
     prob_noshow=0.02,                     # Líkur á að bókaður viðskiptavinur mæti ekki
-    arrival_deviation=(-15, -5, 15)                 # Frávik frá bókuðum tíma, Triangular(min, mode, max);
+    arrival_deviation:tuple[float,float,float]=(-15, -5, 15)                 # Frávik frá bókuðum tíma, Triangular(min, mode, max);
     late_limit=15                     # Bókun fellur úr gildi ef viðskiptavinur er seinni en þetta
-    customer_patience=(10, 30)                 # Þolinmæði óbókaðra, Uniform(min, max) mín
-    walkin_periods=[(0, 60, 30), (60, 240, 90), (240, 300, 30), (300, 510, 90)]
+    customer_patience:tuple[float,float]=(10, 30)                 # Þolinmæði óbókaðra, Uniform(min, max) mín
+    walkin_periods:list[tuple[float,float,float]]=[(0, 60, 30), (60, 240, 90), (240, 300, 30), (300, 510, 90)]
                                        # Komur óbókaðra: (byrjun, endir, meðaltími milli koma)
                                        #   8-9 og 12-13: einn á 30 mín fresti, annars á 90 mín fresti
     maximum_wait=15                              # Biðþröskuldur (mín) í grunnsviðsmyndinni
@@ -65,12 +65,12 @@ def generate_day(rng:np.random.Generator, env:simpy.Environment):
     """
     # --- Bókaðir viðskiptavinir
     # Fjöldi bókana er Poisson, en aldrei fleiri en plássin leyfa.
-    number_of_bookings = min(rng.poisson(Settings.average_daily_bookings), Settings.per_lift_reservations * Settings.number_of_lifts)
-    free = [Settings.number_of_lifts] * Settings.per_lift_reservations       # laus pláss í hverju tímahólfi áður en viðskiptavinir bóka tíma
+    number_of_bookings = min(rng.poisson(Settings.average_daily_bookings), Settings.max_reservations * Settings.number_of_lifts)
+    free = [Settings.number_of_lifts] * Settings.max_reservations       # laus pláss í hverju tímahólfi áður en viðskiptavinir bóka tíma
     bookings: list[Appointment] = []
     for _ in range(number_of_bookings):
         # Hver bókun fær slembið tímahólf af þeim sem eiga enn laust pláss. Við byrjum með öll pláss laus
-        open_time_slots = [slot for slot in range(Settings.per_lift_reservations) if free[slot] > 0] # open_slots eru fjöldi lausra tíma í hverju tímaslotti
+        open_time_slots = [slot for slot in range(Settings.max_reservations) if free[slot] > 0] # open_slots eru fjöldi lausra tíma í hverju tímaslotti
         time_slot = int(rng.choice(open_time_slots)) # Veljum laust tímaslott af handahófi
         free[time_slot] -= 1 # Fjöldi lausra tíma fyrir tímaslott i lækkar um 1 þegar tími er bókaður í því hólfi
 
@@ -184,9 +184,11 @@ def hold_lift(env:simpy.Environment, shop: Shop, appointment:Appointment):
 def booked_customer(env:simpy.Environment, shop:Shop, booking:Appointment):
     """Ferli bókaðs viðskiptavinar."""
     env.process(hold_lift(env, shop, booking))  # haldið á lyftu er sér ferli sem keyrir samhliða
+
     assert(booking.arrival_deviation is not None)
     if booking.no_show or booking.arrival_deviation > Settings.late_limit:
         return                            # mætir ekki, eða bókunin er fallin úr gildi
+
     # Komutími = bókaður tími + frávik. Þeir sem koma fyrir opnun bíða til kl. 8.
     yield env.timeout(max(booking.arrival_time + booking.arrival_deviation, Settings.opening_time))
     release_hold(shop, booking)                 # lyftunni þarf ekki lengur að halda
